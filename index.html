@@ -130,11 +130,15 @@
             .no-print {
                 display: none !important;
             }
-            .page-break {
-                page-break-after: always;
+            .print-record-block {
                 margin-bottom: 20px;
-                border-bottom: 2px dashed #ccc;
-                padding-bottom: 20px;
+                border: 1px solid #eee;
+                padding: 15px;
+                border-radius: 8px;
+                page-break-inside: avoid;
+            }
+            .forced-page-break {
+                page-break-after: always;
             }
             @page {
                 size: A4;
@@ -154,7 +158,7 @@
         <div class="flex justify-between items-center bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
             <div class="flex items-center gap-3">
                 <!-- أيقونة التطبيق -->
-                <img src="icon.png" alt="App Icon" class="w-12 h-12 rounded-xl object-cover shadow-sm border border-gray-200" onerror="this.style.display='none'">
+                <img src="icon.jpg" alt="App Icon" class="w-12 h-12 rounded-xl object-cover shadow-sm border border-gray-200" onerror="this.style.display='none'">
                 <h2 id="appTitleShort" class="font-bold text-gray-800 text-xl">مستحقاتي</h2>
             </div>
             <button id="langSwitcher" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-xl transition duration-300 flex items-center gap-2">
@@ -513,7 +517,7 @@
                                             <mask fill="white" id="path-inside-${record.id}">
                                                 <path d="M12 12C12 5.37258 17.3726 0 24 0H57C70.2548 0 81 10.7452 81 24V29H12V12Z" />
                                             </mask>
-                                            <path mask="url(#path-inside-${record.id})" fill="black" d="M7 12C7 2.61116 14.6112 -5 24 -5H57C73.0163 -5 86 7.98374 86 24H76C76 13.5066 67.4934 5 57 5H24C20.134 5 17 8.13401 17 12H7ZM81 29H12H81ZM7 29V12C7 2.61116 14.6112 -5 24 -5V5C20.134 5 17 8.13401 17 12V29H7ZM57 -5C73.0163 -5 86 7.98374 86 24V29H76V24C76 13.5066 67.4934 5 57 5V-5Z" />
+                                            <path mask="url(#path-inside-${record.id})" fill="black" d="M7 12C7 2.61116 14.6112 -5 24 -5H57C73.0163 -5 86 7.98374 86 24H76C76 13.5066 67.4934 5 57 5H24C20.134 5 17 8.13401 17 12H7ZM81 29H12H81ZM7 29V12C7 2.61116 14.6112 -5 24 -5H57C73.0163 -5 86 7.98374 86 24H76C76 13.5066 67.4934 5 57 5H24C20.134 5 17 8.13401 17 12V29H7ZM57 -5C73.0163 -5 86 7.98374 86 24V29H76V24C76 13.5066 67.4934 5 57 5V-5Z" />
                                             <circle fill="black" r="3" cy="49" cx="78" />
                                         </svg>
                                     </span>
@@ -552,7 +556,7 @@
             });
         }
 
-        function generateRecordPrintHTML(record) {
+        function generateRecordPrintHTML(record, isCollective = false) {
             const t = translations[currentLang];
             const balance = record.grandTotal - record.amountReceived;
             const locale = currentLang === 'ar' ? 'ar-EG' : 'en-US';
@@ -568,19 +572,22 @@
                 </tr>
             `).join('');
 
+            // نستخدم كلاس خاص بالتجميع لمنع فواصل الصفحات الإجبارية
+            const blockClass = isCollective ? "print-record-block" : "forced-page-break";
+
             return `
-                <div class="page-break" style="font-family: sans-serif; border: 1px solid #eee; padding: 20px; margin-bottom: 20px; border-radius: 8px;">
+                <div class="${blockClass}" style="font-family: sans-serif; border: 1px solid #eee; padding: 20px; margin-bottom: 20px; border-radius: 8px;">
                     <div style="display: flex; justify-content: space-between; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 15px;">
                         <div>
-                            <h2 style="margin: 0; color: #1a56db; font-size: 1.2em;">${t.printTitle}</h2>
+                            <h2 style="margin: 0; color: #1a56db; font-size: 1.1em;">${t.printTitle}</h2>
                             <small style="color: #666;">${t.printReportDate} ${dateStr}</small>
                         </div>
-                        <div style="text-align: left;">
-                            <p style="margin:0; font-weight: bold; font-size: 1.1em;">${t.dueText} ${record.grandTotal.toFixed(2)}</p>
-                            <p style="margin:0; color: #7c3aed;">${t.receivedText} ${record.amountReceived.toFixed(2)}</p>
+                        <div style="text-align: ${currentLang === 'ar' ? 'left' : 'right'};">
+                            <p style="margin:0; font-weight: bold; font-size: 1em;">${t.dueText} ${record.grandTotal.toFixed(2)}</p>
+                            <p style="margin:0; color: #7c3aed; font-size: 0.9em;">${t.receivedText} ${record.amountReceived.toFixed(2)}</p>
                         </div>
                     </div>
-                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 0.9em;">
+                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 0.85em;">
                         <thead>
                             <tr style="background-color: #f1f5f9;">
                                 <th style="border: 1px solid #ddd; padding: 8px; text-align: ${currentLang==='ar'?'right':'left'};">${t.printTableCol1}</th>
@@ -592,8 +599,8 @@
                         </thead>
                         <tbody>${tableRows}</tbody>
                     </table>
-                    <div style="text-align: ${currentLang==='ar'?'left':'right'}; font-size: 1.1em; ${balance > 0 ? 'color: #dc2626;' : 'color: #16a34a;'}">
-                        <strong>${balance > 0 ? t.balanceTextRemaining : t.balanceTextOverpaid} ${Math.abs(balance).toFixed(2)}</strong>
+                    <div style="text-align: ${currentLang==='ar'?'left':'right'}; font-size: 1em; ${balance > 0 ? 'color: #dc2626;' : 'color: #16a34a;'}">
+                        <strong>${balance > 0 ? t.balanceTextRemaining : (balance < -0.01 ? t.balanceTextOverpaid : t.balanceTextPaid)} ${Math.abs(balance).toFixed(2)}</strong>
                     </div>
                 </div>
             `;
@@ -603,7 +610,7 @@
             const record = loadRecords().find(r => r.id === id);
             if (!record) return;
             printArea.dir = translations[currentLang].dir;
-            printArea.innerHTML = generateRecordPrintHTML(record);
+            printArea.innerHTML = generateRecordPrintHTML(record, false);
             window.print();
         }
 
@@ -613,13 +620,23 @@
             if (records.length === 0) return;
             printArea.dir = t.dir;
             let htmlContent = `
-                <div style="text-align: center; margin-bottom: 30px; border-bottom: 4px solid #1a56db; padding-bottom: 20px;">
-                    <h1 style="margin: 0; color: #1a56db;">${t.allRecordsReportTitle}</h1>
-                    <p style="color: #666;">${t.printReportDate} ${new Date().toLocaleString(currentLang === 'ar' ? 'ar-EG' : 'en-US')}</p>
+                <div style="text-align: center; margin-bottom: 25px; border-bottom: 3px solid #1a56db; padding-bottom: 15px;">
+                    <h1 style="margin: 0; color: #1a56db; font-size: 1.5em;">${t.allRecordsReportTitle}</h1>
+                    <p style="color: #666; font-size: 0.9em;">${t.printReportDate} ${new Date().toLocaleString(currentLang === 'ar' ? 'ar-EG' : 'en-US')}</p>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+            `;
+            
+            records.forEach(record => {
+                htmlContent += generateRecordPrintHTML(record, true);
+            });
+            
+            htmlContent += `
+                </div>
+                <div style="margin-top: 20px; text-align: center; color: #999; font-size: 0.75em; border-top: 1px solid #eee; padding-top: 10px;">
+                    <p>${t.printGeneratedBy}</p>
                 </div>
             `;
-            records.forEach(record => htmlContent += generateRecordPrintHTML(record));
-            htmlContent += `<div style="margin-top: 30px; text-align: center; color: #999; font-size: 0.8em; border-top: 1px solid #eee; padding-top: 10px;"><p>${t.printGeneratedBy}</p></div>`;
             printArea.innerHTML = htmlContent;
             window.print();
         };
