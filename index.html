@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" id="mainHtml">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="pageTitle">مستحقاتي - حاسبة العمل الإضافي</title>
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- تعيين خط Inter وتهيئة Tailwind -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+            transition: direction 0.3s ease;
+        }
+        /* تصميم مخصص */
+        .card {
+            background-color: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            transition: transform 0.3s ease;
+        }
+        input[type="number"]::-webkit-inner-spin-button, 
+        input[type="number"]::-webkit-outer-spin-button { 
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        .balance-positive { color: #ef4444; }
+        .balance-negative { color: #22c55e; }
+        .balance-zero { color: #4b5563; }
+        .modal {
+            background-color: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(5px);
+            z-index: 50;
+        }
+
+        /* --- تصميم زر الطباعة المتحرك --- */
+        .ani-print-btn {
+            width: 120px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: white;
+            border: 1px solid rgb(213, 213, 213);
+            border-radius: 10px;
+            gap: 10px;
+            font-size: 14px;
+            cursor: pointer;
+            overflow: hidden;
+            font-weight: 600;
+            box-shadow: 0px 10px 10px rgba(0, 0, 0, 0.065);
+            transition: all 0.3s;
+            color: black;
+        }
+        .printer-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 100%;
+        }
+        .printer-container {
+            height: 50%;
+            width: 100%;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .printer-container svg {
+            width: 100%;
+            height: auto;
+            transform: translateY(4px);
+        }
+        .printer-page-wrapper {
+            width: 100%;
+            height: 50%;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+        }
+        .printer-page {
+            width: 70%;
+            height: 10px;
+            border: 1px solid black;
+            background-color: white;
+            transform: translateY(0px);
+            transition: all 0.3s;
+            transform-origin: top;
+        }
+        .ani-print-btn:hover .printer-page {
+            height: 16px;
+            background-color: rgb(239, 239, 239);
+        }
+        .ani-print-btn:hover {
+            background-color: rgb(239, 239, 239);
+            border-color: #999;
+        }
+        .ani-print-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* تنسيقات الطباعة */
+        #printArea {
+            display: none;
+        }
+
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printArea, #printArea * {
+                visibility: visible;
+            }
+            #printArea {
+                display: block;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 10px;
+                background: white;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .page-break {
+                page-break-after: always;
+                margin-bottom: 20px;
+                border-bottom: 2px dashed #ccc;
+                padding-bottom: 20px;
+            }
+            @page {
+                size: A4;
+                margin: 1cm;
+            }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen flex items-start justify-center">
+
+    <!-- حاوية الطباعة المخفية -->
+    <div id="printArea"></div>
+
+    <div id="app-container" class="w-full max-w-4xl space-y-8 no-print">
+        
+        <!-- الهيدر مع الأيقونة وزر تبديل اللغة -->
+        <div class="flex justify-between items-center bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+            <div class="flex items-center gap-3">
+                <!-- أيقونة التطبيق -->
+                <img src="icon.png" alt="App Icon" class="w-12 h-12 rounded-xl object-cover shadow-sm border border-gray-200" onerror="this.style.display='none'">
+                <h2 id="appTitleShort" class="font-bold text-gray-800 text-xl">مستحقاتي</h2>
+            </div>
+            <button id="langSwitcher" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-xl transition duration-300 flex items-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"></path></svg>
+                <span id="langBtnText">English</span>
+            </button>
+        </div>
+
+        <!-- حاسبة العمل الإضافي الرئيسية -->
+        <div class="card p-6 md:p-10">
+            <h1 id="mainHeading" class="text-3xl font-extrabold text-gray-900 mb-6 text-center">إضافة بنود العمل الإضافي</h1>
+            <p id="mainSubheading" class="text-center text-sm text-gray-500 mb-8">أدخل تفاصيل كل بند عمل إضافي وأضفه إلى السجل المؤقت.</p>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div>
+                    <label id="lblOvertimeType" for="overtimeType" class="block text-sm font-medium text-gray-700 mb-1">العمل الإضافي</label>
+                    <input type="text" id="overtimeType" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div>
+                    <label id="lblHoursPerDay" for="hoursPerDay" class="block text-sm font-medium text-gray-700 mb-1">الساعات اليومية</label>
+                    <input type="number" id="hoursPerDay" min="0" step="0.5" placeholder="0" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-blue-500 focus:border-blue-500 text-right">
+                </div>
+                <div>
+                    <label id="lblNumberOfDays" for="numberOfDays" class="block text-sm font-medium text-gray-700 mb-1">عدد الأيام</label>
+                    <input type="number" id="numberOfDays" min="0" step="1" placeholder="0" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-blue-500 focus:border-blue-500 text-right">
+                </div>
+                <div>
+                    <label id="lblHourlyRate" for="hourlyRate" class="block text-sm font-medium text-gray-700 mb-1">معدل الأجر بالساعة</label>
+                    <input type="number" id="hourlyRate" min="0" step="0.01" placeholder="0" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-blue-500 focus:border-blue-500 text-right">
+                </div>
+            </div>
+
+            <p class="text-center text-md font-medium text-gray-700 mt-6">
+                <span id="currentEntryText">قيمة البند الحالي:</span> <span id="currentEntryTotal" class="text-xl font-bold text-blue-500">0.00</span>
+            </p>
+            
+            <button id="addEntryButton" class="mt-4 w-full px-6 py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition duration-300 shadow-lg shadow-blue-200 disabled:opacity-50">
+                إضافة بند إلى السجل المؤقت
+            </button>
+        </div>
+
+        <!-- ملخص السجل المؤقت -->
+        <div class="card p-6 md:p-8">
+            <h2 id="tempRegistryTitle" class="text-2xl font-bold text-gray-900 mb-4 border-b pb-2">السجل المؤقت</h2>
+            <div id="currentEntriesSummary" class="space-y-3">
+                <p id="noCurrentEntries" class="text-gray-500 text-center py-4">لا توجد بنود مضافة بعد.</p>
+            </div>
+            
+            <div class="mt-6 pt-4 border-t border-gray-200 flex flex-col space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="text-center md:text-right">
+                        <p id="totalDueLabel" class="text-lg font-semibold text-gray-500">الإجمالي المستحق للسجل:</p>
+                        <p id="totalPayDisplay" class="text-4xl font-extrabold text-green-600 mt-1">0.00</p>
+                    </div>
+                    <div class="flex-grow max-w-xs w-full">
+                        <label id="lblAmountReceived" for="amountReceived" class="block text-sm font-medium text-gray-700 mb-1">المبلغ المستلم (اختياري)</label>
+                        <input type="number" id="amountReceived" min="0" step="0.01" placeholder="0.00" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-purple-500 focus:border-purple-500 text-right">
+                    </div>
+                </div>
+                <button id="saveRecordButton" disabled class="w-full px-6 py-3 bg-purple-600 text-white font-bold rounded-xl hover:bg-purple-700 transition duration-300 shadow-lg shadow-purple-200 disabled:opacity-50">
+                    حفظ السجل النهائي وتتبع الدفعات
+                </button>
+            </div>
+        </div>
+
+        <!-- السجلات المحفوظة -->
+        <div class="card p-6 md:p-8">
+            <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+                <h2 id="savedRecordsTitle" class="text-2xl font-bold text-gray-900">السجلات النهائية المحفوظة</h2>
+                
+                <button id="printAllBtn" class="ani-print-btn">
+                    <span class="printer-wrapper">
+                        <span class="printer-container">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 92 75">
+                                <path stroke-width="5" stroke="black" d="M12 37.5H80C85.2467 37.5 89.5 41.7533 89.5 47V69C89.5 70.933 87.933 72.5 86 72.5H6C4.067 72.5 2.5 70.933 2.5 69V47C2.5 41.7533 6.75329 37.5 12 37.5Z" />
+                                <mask fill="white" id="path-all-inside">
+                                    <path d="M12 12C12 5.37258 17.3726 0 24 0H57C70.2548 0 81 10.7452 81 24V29H12V12Z" />
+                                </mask>
+                                <path mask="url(#path-all-inside)" fill="black" d="M7 12C7 2.61116 14.6112 -5 24 -5H57C73.0163 -5 86 7.98374 86 24H76C76 13.5066 67.4934 5 57 5H24C20.134 5 17 8.13401 17 12H7ZM81 29H12H81ZM7 29V12C7 2.61116 14.6112 -5 24 -5V5C20.134 5 17 8.13401 17 12V29H7ZM57 -5C73.0163 -5 86 7.98374 86 24V29H76V24C76 13.5066 67.4934 5 57 5V-5Z" />
+                                <circle fill="black" r="3" cy="49" cx="78" />
+                            </svg>
+                        </span>
+                        <span class="printer-page-wrapper">
+                            <span class="printer-page"></span>
+                        </span>
+                    </span>
+                    <span id="printAllBtnText">طباعة الكل</span>
+                </button>
+            </div>
+            <div id="recordsList" class="space-y-4">
+                <p id="noRecordsMessage" class="text-gray-500 text-center py-4">لا توجد سجلات محفوظة.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- نموذج التعديل (Modal) -->
+    <div id="editModal" class="modal fixed inset-0 flex items-center justify-center p-4 hidden no-print">
+        <div class="card w-full max-w-lg p-6 md:p-8">
+            <h3 id="editModalTitle" class="text-2xl font-bold text-gray-900 mb-6 border-b pb-2">تعديل بيانات السجل</h3>
+            <input type="hidden" id="editRecordId">
+            <div class="space-y-4">
+                <div>
+                    <label id="lblEditGrandTotal" for="editGrandTotal" class="block text-sm font-medium text-gray-700 mb-1">الإجمالي المستحق المعدل</label>
+                    <input type="number" id="editGrandTotal" min="0" step="0.01" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-green-500 focus:border-green-500 text-right">
+                </div>
+                <div>
+                    <label id="lblEditAmountReceived" for="editAmountReceived" class="block text-sm font-medium text-gray-700 mb-1">المبلغ المستلم المعدل</label>
+                    <input type="number" id="editAmountReceived" min="0" step="0.01" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-purple-500 focus:border-purple-500 text-right">
+                </div>
+            </div>
+            <div class="mt-8 flex justify-end space-x-4 space-x-reverse">
+                <button id="saveEditButton" class="px-6 py-3 bg-green-600 text-white font-bold rounded-xl hover:bg-green-700 transition duration-300 shadow-lg">حفظ التعديلات</button>
+                <button id="cancelEditButton" class="px-6 py-3 bg-gray-200 text-gray-700 font-bold rounded-xl hover:bg-gray-300 transition duration-300">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        const LOCAL_STORAGE_KEY = 'overtime_records_v1';
+        const LANG_KEY = 'ot_app_lang';
+
+        // --- الترجمة ---
+        const translations = {
+            ar: {
+                dir: 'rtl', langName: 'English', 
+                appTitleShort: 'مستحقاتي', 
+                pageTitle: 'مستحقاتي - حاسبة العمل الإضافي',
+                mainHeading: 'إضافة بنود العمل الإضافي',
+                mainSubheading: 'أدخل تفاصيل كل بند عمل إضافي وأضفه إلى السجل المؤقت.',
+                lblOvertimeType: 'نوع العمل الإضافي', lblHoursPerDay: 'الساعات اليومية', lblNumberOfDays: 'عدد الأيام', lblHourlyRate: 'معدل الأجر بالساعة',
+                currentEntryText: 'قيمة البند الحالي:', addEntryButton: 'إضافة بند إلى السجل المؤقت',
+                tempRegistryTitle: 'السجل المؤقت', noCurrentEntries: 'لا توجد بنود مضافة بعد.',
+                totalDueLabel: 'الإجمالي المستحق للسجل:', lblAmountReceived: 'المبلغ المستلم (اختياري)',
+                saveRecordButton: 'حفظ السجل النهائي وتتبع الدفعات', savedRecordsTitle: 'السجلات النهائية المحفوظة',
+                noRecordsMessage: 'لا توجد سجلات محفوظة.', editModalTitle: 'تعديل بيانات السجل',
+                lblEditGrandTotal: 'الإجمالي المستحق المعدل', lblEditAmountReceived: 'المبلغ المستلم المعدل',
+                saveEditButton: 'حفظ التعديلات', cancelEditButton: 'إلغاء', dueText: 'المستحق:', receivedText: 'المستلم:',
+                balanceTextRemaining: 'متبقٍ: ', balanceTextOverpaid: 'فائض: ', balanceTextPaid: 'مدفوع بالكامل',
+                printBtn: 'طباعة', editBtn: 'تعديل', deleteBtn: 'حذف',
+                confirmDelete: 'هل أنت متأكد من الحذف؟', successSave: 'تم الحفظ بنجاح', errorValid: 'يرجى إدخال قيم صالحة',
+                printTitle: 'كشف حساب العمل الإضافي', printReportDate: 'تاريخ التقرير:', printTableCol1: 'البند',
+                printTableCol2: 'الساعات/يوم', printTableCol3: 'الأيام', printTableCol4: 'السعر/ساعة', printTableCol5: 'المجموع',
+                printGeneratedBy: 'تم استخراج هذا التقرير آلياً', unitHours: 'س', unitDays: 'ي', printAllBtnText: 'طباعة الكل',
+                allRecordsReportTitle: 'تقرير كافة السجلات المحفوظة'
+            },
+            en: {
+                dir: 'ltr', langName: 'العربية', 
+                appTitleShort: 'MyDues', 
+                pageTitle: 'MyDues - Overtime Calculator',
+                mainHeading: 'Add Overtime Entries',
+                mainSubheading: 'Enter details for each overtime entry and add them to the temporary log.',
+                lblOvertimeType: 'Overtime Type', lblHoursPerDay: 'Daily Hours', lblNumberOfDays: 'Number of Days', lblHourlyRate: 'Hourly Rate',
+                currentEntryText: 'Current Item Value:', addEntryButton: 'Add Item to Temp Log',
+                tempRegistryTitle: 'Temporary Log', noCurrentEntries: 'No items added yet.',
+                totalDueLabel: 'Total Due for Log:', lblAmountReceived: 'Amount Received (Optional)',
+                saveRecordButton: 'Save Final Record & Track', savedRecordsTitle: 'Saved Final Records',
+                noRecordsMessage: 'No records saved yet.', editModalTitle: 'Edit Record Data',
+                lblEditGrandTotal: 'Adjusted Total Due', lblEditAmountReceived: 'Adjusted Amount Received',
+                saveEditButton: 'Save Changes', cancelEditButton: 'Cancel', dueText: 'Due:', receivedText: 'Received:',
+                balanceTextRemaining: 'Remaining: ', balanceTextOverpaid: 'Overpaid: ', balanceTextPaid: 'Fully Paid',
+                printBtn: 'Print', editBtn: 'Edit', deleteBtn: 'Delete',
+                confirmDelete: 'Are you sure you want to delete?', successSave: 'Saved successfully', errorValid: 'Please enter valid values',
+                printTitle: 'Overtime Statement', printReportDate: 'Report Date:', printTableCol1: 'Item',
+                printTableCol2: 'Hrs/Day', printTableCol3: 'Days', printTableCol4: 'Rate/Hr', printTableCol5: 'Total',
+                printGeneratedBy: 'This report was generated automatically', unitHours: 'hrs', unitDays: 'days', printAllBtnText: 'Print All',
+                allRecordsReportTitle: 'All Saved Records Report'
+            }
+        };
+
+        let currentLang = localStorage.getItem(LANG_KEY) || 'ar';
+        let currentEntries = []; 
+        let currentGrandTotal = 0;
+
+        // عناصر الواجهة الرئيسية
+        const totalPayDisplay = document.getElementById('totalPayDisplay');
+        const currentEntryTotalDisplay = document.getElementById('currentEntryTotal');
+        const saveRecordButton = document.getElementById('saveRecordButton');
+        const addEntryButton = document.getElementById('addEntryButton');
+        const recordsList = document.getElementById('recordsList');
+        const noRecordsMessage = document.getElementById('noRecordsMessage');
+        const currentEntriesSummary = document.getElementById('currentEntriesSummary');
+        const noCurrentEntries = document.getElementById('noCurrentEntries');
+        const amountReceivedInput = document.getElementById('amountReceived');
+        const printArea = document.getElementById('printArea');
+        const langSwitcher = document.getElementById('langSwitcher');
+        const langBtnText = document.getElementById('langBtnText');
+        const mainHtml = document.getElementById('mainHtml');
+        const printAllBtn = document.getElementById('printAllBtn');
+        const printAllBtnText = document.getElementById('printAllBtnText');
+        const pageTitle = document.getElementById('pageTitle');
+        
+        // عناصر التسميات
+        const appTitleShort = document.getElementById('appTitleShort');
+        const mainHeading = document.getElementById('mainHeading');
+        const mainSubheading = document.getElementById('mainSubheading');
+        const lblOvertimeType = document.getElementById('lblOvertimeType');
+        const lblHoursPerDay = document.getElementById('lblHoursPerDay');
+        const lblNumberOfDays = document.getElementById('lblNumberOfDays');
+        const lblHourlyRate = document.getElementById('lblHourlyRate');
+        const currentEntryText = document.getElementById('currentEntryText');
+        const tempRegistryTitle = document.getElementById('tempRegistryTitle');
+        const totalDueLabel = document.getElementById('totalDueLabel');
+        const lblAmountReceived = document.getElementById('lblAmountReceived');
+        const savedRecordsTitle = document.getElementById('savedRecordsTitle');
+
+        const editModal = document.getElementById('editModal');
+        const editModalTitle = document.getElementById('editModalTitle');
+        const editRecordId = document.getElementById('editRecordId');
+        const editGrandTotalInput = document.getElementById('editGrandTotal');
+        const lblEditGrandTotal = document.getElementById('lblEditGrandTotal');
+        const editAmountReceivedInput = document.getElementById('editAmountReceived');
+        const lblEditAmountReceived = document.getElementById('lblEditAmountReceived');
+        const saveEditButton = document.getElementById('saveEditButton');
+        const cancelEditButton = document.getElementById('cancelEditButton');
+
+        const inputs = {
+            overtimeType: document.getElementById('overtimeType'),
+            hoursPerDay: document.getElementById('hoursPerDay'),
+            numberOfDays: document.getElementById('numberOfDays'),
+            hourlyRate: document.getElementById('hourlyRate')
+        };
+
+        // --- التحديثات ---
+        function updateUI() {
+            const t = translations[currentLang];
+            mainHtml.dir = t.dir;
+            mainHtml.lang = currentLang;
+            
+            if (langBtnText) langBtnText.textContent = t.langName;
+            if (appTitleShort) appTitleShort.textContent = t.appTitleShort;
+            if (pageTitle) pageTitle.textContent = t.pageTitle;
+            if (mainHeading) mainHeading.textContent = t.mainHeading;
+            if (mainSubheading) mainSubheading.textContent = t.mainSubheading;
+            if (lblOvertimeType) lblOvertimeType.textContent = t.lblOvertimeType;
+            if (lblHoursPerDay) lblHoursPerDay.textContent = t.lblHoursPerDay;
+            if (lblNumberOfDays) lblNumberOfDays.textContent = t.lblNumberOfDays;
+            if (lblHourlyRate) lblHourlyRate.textContent = t.lblHourlyRate;
+            if (currentEntryText) currentEntryText.textContent = t.currentEntryText;
+            if (addEntryButton) addEntryButton.textContent = t.addEntryButton;
+            if (tempRegistryTitle) tempRegistryTitle.textContent = t.tempRegistryTitle;
+            if (noCurrentEntries) noCurrentEntries.textContent = t.noCurrentEntries;
+            if (totalDueLabel) totalDueLabel.textContent = t.totalDueLabel;
+            if (lblAmountReceived) lblAmountReceived.textContent = t.lblAmountReceived;
+            if (saveRecordButton) saveRecordButton.textContent = t.saveRecordButton;
+            if (savedRecordsTitle) savedRecordsTitle.textContent = t.savedRecordsTitle;
+            if (noRecordsMessage) noRecordsMessage.textContent = t.noRecordsMessage;
+            if (editModalTitle) editModalTitle.textContent = t.editModalTitle;
+            if (lblEditGrandTotal) lblEditGrandTotal.textContent = t.lblEditGrandTotal;
+            if (lblEditAmountReceived) lblEditAmountReceived.textContent = t.lblEditAmountReceived;
+            if (saveEditButton) saveEditButton.textContent = t.saveEditButton;
+            if (cancelEditButton) cancelEditButton.textContent = t.cancelEditButton;
+            if (printAllBtnText) printAllBtnText.textContent = t.printAllBtnText;
+
+            renderCurrentEntries();
+            renderSavedRecords();
+        }
+
+        langSwitcher.onclick = () => {
+            currentLang = currentLang === 'ar' ? 'en' : 'ar';
+            localStorage.setItem(LANG_KEY, currentLang);
+            updateUI();
+        };
+
+        function loadRecords() { return JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY)) || []; }
+        function saveRecords(records) { localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(records)); }
+
+        function calculateCurrentEntryPay() {
+            const h = parseFloat(inputs.hoursPerDay.value) || 0;
+            const d = parseFloat(inputs.numberOfDays.value) || 0;
+            const r = parseFloat(inputs.hourlyRate.value) || 0;
+            const total = h * d * r;
+            currentEntryTotalDisplay.textContent = total.toFixed(2);
+            return total;
+        }
+
+        function updateTotalPay() {
+            currentGrandTotal = currentEntries.reduce((sum, entry) => sum + entry.entryTotalPay, 0);
+            totalPayDisplay.textContent = currentGrandTotal.toFixed(2);
+            saveRecordButton.disabled = currentEntries.length === 0;
+        }
+
+        function renderCurrentEntries() {
+            const t = translations[currentLang];
+            currentEntriesSummary.innerHTML = '';
+            if (currentEntries.length === 0) {
+                currentEntriesSummary.appendChild(noCurrentEntries);
+                noCurrentEntries.classList.remove('hidden');
+                updateTotalPay();
+                return;
+            }
+            noCurrentEntries.classList.add('hidden');
+            currentEntries.forEach((entry, idx) => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center justify-between p-3 bg-white rounded-lg border border-blue-100 shadow-sm';
+                div.innerHTML = `
+                    <div class="${currentLang === 'en' ? 'text-left' : 'text-right'}">
+                        <p class="text-sm font-bold text-gray-800">${entry.type}</p>
+                        <p class="text-xs text-gray-600">
+                            ${entry.hoursPerDay} ${t.unitHours} × ${entry.numberOfDays} ${t.unitDays} × ${entry.hourlyRate.toFixed(2)} = 
+                            <span class="font-bold text-blue-600">${entry.entryTotalPay.toFixed(2)}</span>
+                        </p>
+                    </div>
+                    <button data-index="${idx}" class="remove-entry-btn p-1 bg-red-100 text-red-600 rounded-full hover:bg-red-200">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>`;
+                currentEntriesSummary.appendChild(div);
+            });
+            document.querySelectorAll('.remove-entry-btn').forEach(b => b.onclick = (e) => {
+                currentEntries.splice(e.currentTarget.dataset.index, 1);
+                renderCurrentEntries();
+            });
+            updateTotalPay();
+        }
+
+        function renderSavedRecords() {
+            const t = translations[currentLang];
+            const records = loadRecords().sort((a,b) => b.timestamp - a.timestamp);
+            recordsList.innerHTML = '';
+            
+            printAllBtn.disabled = records.length === 0;
+
+            if (records.length === 0) {
+                noRecordsMessage.classList.remove('hidden');
+                recordsList.appendChild(noRecordsMessage);
+                return;
+            }
+            noRecordsMessage.classList.add('hidden');
+            records.forEach(record => {
+                const balance = record.grandTotal - record.amountReceived;
+                const locale = currentLang === 'ar' ? 'ar-EG' : 'en-US';
+                const dateStr = new Date(record.timestamp).toLocaleDateString(locale, { year:'numeric', month:'short', day:'numeric' });
+                
+                let balanceLabel = '';
+                if (balance > 0.01) balanceLabel = t.balanceTextRemaining + balance.toFixed(2);
+                else if (balance < -0.01) balanceLabel = t.balanceTextOverpaid + Math.abs(balance).toFixed(2);
+                else balanceLabel = t.balanceTextPaid;
+
+                const div = document.createElement('div');
+                div.className = 'bg-white p-5 rounded-xl border border-gray-200 shadow-md mb-4';
+                div.innerHTML = `
+                    <div class="flex flex-col md:flex-row justify-between items-start mb-3 gap-4">
+                        <div class="${currentLang === 'en' ? 'text-left' : 'text-right'}">
+                            <p class="text-xl font-extrabold text-green-700">${t.dueText} ${record.grandTotal.toFixed(2)}</p>
+                            <p class="text-md font-semibold text-purple-600">${t.receivedText} ${record.amountReceived.toFixed(2)}</p>
+                            <p class="text-lg font-bold ${balance > 0.01 ? 'text-red-500' : balance < -0.01 ? 'text-green-500' : 'text-gray-500'}">
+                                ${balanceLabel}
+                            </p>
+                            <span class="text-xs text-gray-400">${dateStr}</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button data-id="${record.id}" class="print-single-btn ani-print-btn">
+                                <span class="printer-wrapper">
+                                    <span class="printer-container">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 92 75">
+                                            <path stroke-width="5" stroke="black" d="M12 37.5H80C85.2467 37.5 89.5 41.7533 89.5 47V69C89.5 70.933 87.933 72.5 86 72.5H6C4.067 72.5 2.5 70.933 2.5 69V47C2.5 41.7533 6.75329 37.5 12 37.5Z" />
+                                            <mask fill="white" id="path-inside-${record.id}">
+                                                <path d="M12 12C12 5.37258 17.3726 0 24 0H57C70.2548 0 81 10.7452 81 24V29H12V12Z" />
+                                            </mask>
+                                            <path mask="url(#path-inside-${record.id})" fill="black" d="M7 12C7 2.61116 14.6112 -5 24 -5H57C73.0163 -5 86 7.98374 86 24H76C76 13.5066 67.4934 5 57 5H24C20.134 5 17 8.13401 17 12H7ZM81 29H12H81ZM7 29V12C7 2.61116 14.6112 -5 24 -5V5C20.134 5 17 8.13401 17 12V29H7ZM57 -5C73.0163 -5 86 7.98374 86 24V29H76V24C76 13.5066 67.4934 5 57 5V-5Z" />
+                                            <circle fill="black" r="3" cy="49" cx="78" />
+                                        </svg>
+                                    </span>
+                                    <span class="printer-page-wrapper">
+                                        <span class="printer-page"></span>
+                                    </span>
+                                </span>
+                                ${t.printBtn}
+                            </button>
+                            <button data-id="${record.id}" class="edit-btn px-4 py-2 bg-yellow-100 text-yellow-700 rounded-lg text-sm font-bold hover:bg-yellow-200 transition">${t.editBtn}</button>
+                            <button data-id="${record.id}" class="delete-btn px-4 py-2 bg-red-100 text-red-600 rounded-lg text-sm font-bold hover:bg-red-200 transition">${t.deleteBtn}</button>
+                        </div>
+                    </div>`;
+                recordsList.appendChild(div);
+            });
+
+            document.querySelectorAll('.delete-btn').forEach(b => b.onclick = (e) => {
+                if(confirm(t.confirmDelete)) {
+                    saveRecords(loadRecords().filter(r => r.id !== e.target.dataset.id));
+                    renderSavedRecords();
+                }
+            });
+
+            document.querySelectorAll('.edit-btn').forEach(b => b.onclick = (e) => {
+                const r = loadRecords().find(rec => rec.id === e.target.dataset.id);
+                if(r) {
+                    editRecordId.value = r.id;
+                    editGrandTotalInput.value = r.grandTotal;
+                    editAmountReceivedInput.value = r.amountReceived;
+                    editModal.classList.remove('hidden');
+                }
+            });
+
+            document.querySelectorAll('.print-single-btn').forEach(b => b.onclick = (e) => {
+                handlePrintRecord(e.currentTarget.dataset.id);
+            });
+        }
+
+        function generateRecordPrintHTML(record) {
+            const t = translations[currentLang];
+            const balance = record.grandTotal - record.amountReceived;
+            const locale = currentLang === 'ar' ? 'ar-EG' : 'en-US';
+            const dateStr = new Date(record.timestamp).toLocaleString(locale);
+            
+            let tableRows = record.entries.map(e => `
+                <tr>
+                    <td style="border: 1px solid #ddd; padding: 6px; text-align: ${currentLang==='ar'?'right':'left'};">${e.type}</td>
+                    <td style="border: 1px solid #ddd; padding: 6px; text-align: center;">${e.hoursPerDay}</td>
+                    <td style="border: 1px solid #ddd; padding: 6px; text-align: center;">${e.numberOfDays}</td>
+                    <td style="border: 1px solid #ddd; padding: 6px; text-align: center;">${e.hourlyRate.toFixed(2)}</td>
+                    <td style="border: 1px solid #ddd; padding: 6px; text-align: ${currentLang==='ar'?'left':'right'}; font-weight: bold;">${e.entryTotalPay.toFixed(2)}</td>
+                </tr>
+            `).join('');
+
+            return `
+                <div class="page-break" style="font-family: sans-serif; border: 1px solid #eee; padding: 20px; margin-bottom: 20px; border-radius: 8px;">
+                    <div style="display: flex; justify-content: space-between; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 15px;">
+                        <div>
+                            <h2 style="margin: 0; color: #1a56db; font-size: 1.2em;">${t.printTitle}</h2>
+                            <small style="color: #666;">${t.printReportDate} ${dateStr}</small>
+                        </div>
+                        <div style="text-align: left;">
+                            <p style="margin:0; font-weight: bold; font-size: 1.1em;">${t.dueText} ${record.grandTotal.toFixed(2)}</p>
+                            <p style="margin:0; color: #7c3aed;">${t.receivedText} ${record.amountReceived.toFixed(2)}</p>
+                        </div>
+                    </div>
+                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 0.9em;">
+                        <thead>
+                            <tr style="background-color: #f1f5f9;">
+                                <th style="border: 1px solid #ddd; padding: 8px; text-align: ${currentLang==='ar'?'right':'left'};">${t.printTableCol1}</th>
+                                <th style="border: 1px solid #ddd; padding: 8px; text-align: center;">${t.printTableCol2}</th>
+                                <th style="border: 1px solid #ddd; padding: 8px; text-align: center;">${t.printTableCol3}</th>
+                                <th style="border: 1px solid #ddd; padding: 8px; text-align: center;">${t.printTableCol4}</th>
+                                <th style="border: 1px solid #ddd; padding: 8px; text-align: ${currentLang==='ar'?'left':'right'};">${t.printTableCol5}</th>
+                            </tr>
+                        </thead>
+                        <tbody>${tableRows}</tbody>
+                    </table>
+                    <div style="text-align: ${currentLang==='ar'?'left':'right'}; font-size: 1.1em; ${balance > 0 ? 'color: #dc2626;' : 'color: #16a34a;'}">
+                        <strong>${balance > 0 ? t.balanceTextRemaining : t.balanceTextOverpaid} ${Math.abs(balance).toFixed(2)}</strong>
+                    </div>
+                </div>
+            `;
+        }
+
+        function handlePrintRecord(id) {
+            const record = loadRecords().find(r => r.id === id);
+            if (!record) return;
+            printArea.dir = translations[currentLang].dir;
+            printArea.innerHTML = generateRecordPrintHTML(record);
+            window.print();
+        }
+
+        printAllBtn.onclick = () => {
+            const t = translations[currentLang];
+            const records = loadRecords().sort((a,b) => b.timestamp - a.timestamp);
+            if (records.length === 0) return;
+            printArea.dir = t.dir;
+            let htmlContent = `
+                <div style="text-align: center; margin-bottom: 30px; border-bottom: 4px solid #1a56db; padding-bottom: 20px;">
+                    <h1 style="margin: 0; color: #1a56db;">${t.allRecordsReportTitle}</h1>
+                    <p style="color: #666;">${t.printReportDate} ${new Date().toLocaleString(currentLang === 'ar' ? 'ar-EG' : 'en-US')}</p>
+                </div>
+            `;
+            records.forEach(record => htmlContent += generateRecordPrintHTML(record));
+            htmlContent += `<div style="margin-top: 30px; text-align: center; color: #999; font-size: 0.8em; border-top: 1px solid #eee; padding-top: 10px;"><p>${t.printGeneratedBy}</p></div>`;
+            printArea.innerHTML = htmlContent;
+            window.print();
+        };
+
+        addEntryButton.onclick = () => {
+            const t = translations[currentLang];
+            const pay = calculateCurrentEntryPay();
+            if(pay <= 0) return alertUserMessage(t.errorValid, 'red');
+            currentEntries.push({
+                type: inputs.overtimeType.value || (currentLang === 'ar' ? 'عمل إضافي' : 'Overtime'),
+                hoursPerDay: parseFloat(inputs.hoursPerDay.value),
+                numberOfDays: parseFloat(inputs.numberOfDays.value),
+                hourlyRate: parseFloat(inputs.hourlyRate.value),
+                entryTotalPay: pay
+            });
+            inputs.overtimeType.value = ''; inputs.hoursPerDay.value = ''; inputs.numberOfDays.value = ''; inputs.hourlyRate.value = '';
+            renderCurrentEntries();
+        };
+
+        saveRecordButton.onclick = () => {
+            const t = translations[currentLang];
+            const recs = loadRecords();
+            recs.push({
+                id: crypto.randomUUID(), grandTotal: currentGrandTotal,
+                amountReceived: parseFloat(amountReceivedInput.value) || 0,
+                entries: currentEntries, timestamp: Date.now()
+            });
+            saveRecords(recs);
+            currentEntries = []; amountReceivedInput.value = '';
+            renderCurrentEntries(); renderSavedRecords();
+            alertUserMessage(t.successSave, 'green');
+        };
+
+        saveEditButton.onclick = () => {
+            const recs = loadRecords();
+            const idx = recs.findIndex(r => r.id === editRecordId.value);
+            if(idx !== -1) {
+                recs[idx].grandTotal = parseFloat(editGrandTotalInput.value);
+                recs[idx].amountReceived = parseFloat(editAmountReceivedInput.value);
+                saveRecords(recs); editModal.classList.add('hidden'); renderSavedRecords();
+            }
+        };
+
+        cancelEditButton.onclick = () => editModal.classList.add('hidden');
+        Object.values(inputs).forEach(i => i.oninput = calculateCurrentEntryPay);
+
+        function alertUserMessage(m, c) {
+            const box = document.createElement('div');
+            box.className = `fixed top-4 left-1/2 -translate-x-1/2 p-4 rounded-xl shadow-xl z-[60] text-center border-r-4 ${c === 'green' ? 'bg-green-100 text-green-700 border-green-500' : 'bg-red-100 text-red-700 border-red-500'}`;
+            box.innerHTML = `<strong>${m}</strong>`;
+            document.body.appendChild(box);
+            setTimeout(() => box.remove(), 3000);
+        }
+
+        updateUI();
+    </script>
+</body>
+</html>
